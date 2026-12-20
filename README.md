@@ -1,98 +1,64 @@
-# Noche de Luz — Showroom Navideño Inmersivo
+# Noche de Luz — Showroom Navideño Procedural
 
-Experiencia web inmersiva *one-page* 100% procedural (sin etiquetas `<video>` ni videos externos), diseñada con **HTML5, CSS3 (Tailwind CSS), JavaScript Vanilla y HTML5 Canvas 2D**, optimizada tanto para escritorio como para dispositivos móviles (`100dvh`, scroll táctil y presupuesto adaptativo de partículas).
+Experiencia web inmersiva *one-page* **100% procedural**, dibujada íntegramente por código en un único `<canvas>` fijo a pantalla completa (`position: fixed; inset: 0`). Sin etiquetas `<img>`, sin `background-image`, sin videos y sin cargas de texturas externas.
 
 ---
 
-## Estructura de archivos
+## Estructura del proyecto
 
 ```text
 Showroom/
-├── index.html          # Estructura semántica, precarga de imágenes y capas del escenario
-├── styles.css          # Color grading nocturno, máscaras Light Leak / Bloom, Ken Burns y haz de luz
-├── script.js           # Motores Canvas 2D, estrella narrativa unificada y timeline híbrido (scroll + tiempo)
-├── README.md           # Esta guía de uso y personalización
-└── assets/
-    ├── escena1.jpeg    # Escena 1: El nacimiento bajo la estrella de Belén
-    ├── escena2.jpeg    # Escena 2: Resplandor dorado intensificado sobre el pesebre
-    └── escena3.jpeg    # Escena 3: Interior — María junto al pesebre y ventana superior derecha
+├── index.html          # HTML minimalista: pista invisible de scroll, <canvas>, Play y cierre
+├── styles.css          # Posicionamiento del canvas fijo y estilos de los overlays
+├── script.js           # Motor Canvas 2D con capas cacheadas, cámara continua y partículas
+├── README.md           # Documentación y guía de uso
+└── assets/             # Referencia visual y de paleta (no se carga en ejecución)
 ```
 
 ---
 
-## Cómo reemplazar las imágenes de las escenas
+## Arquitectura de renderizado
 
-Tienes **dos formas** muy sencillas de usar tus propias imágenes:
-
-### Opción A — Reemplazo directo (recomendado)
-Sustituye los archivos dentro de la carpeta `assets/` manteniendo exactamente estos nombres:
-
-- `assets/escena1.jpeg` — Nacimiento principal (toma inicial bajo la estrella).
-- `assets/escena2.jpeg` — Evolución luminosa del nacimiento (idealmente mismo encuadre que la escena 1 para un fundido imperceptible).
-- `assets/escena3.jpeg` — Escena interior (María y el pesebre con entrada de luz por la esquina superior derecha).
-
-### Opción B — Cambiar rutas o nombres de archivo
-Si prefieres usar otros nombres o formatos (por ejemplo `.jpg` o `.webp`), actualiza las rutas en **dos lugares**:
-
-1. En `script.js`, dentro del objeto `CONFIG.images`:
-   ```js
-   const CONFIG = {
-     images: {
-       scene1: 'assets/escena1.jpeg',
-       scene2: 'assets/escena2.jpeg',
-       scene3: 'assets/escena3.jpeg',
-     },
-     ...
-   };
-   ```
-2. En `index.html`:
-   - Las etiquetas `<link rel="preload" as="image" href="...">` en el `<head>`.
-   - Los atributos `src` y `data-src` de `#img-scene-1`, `#img-scene-2` y `#img-scene-3`.
-
-> **Consejo de rendimiento:** Se recomienda exportar las imágenes en formato JPEG o WebP optimizado (aprox. `1600px–2048px` en su lado mayor y `< 450 KB` por archivo) para lograr una carga progresiva instantánea en móvil.
+- **Lienzo único (`#showroom-canvas`):** `devicePixelRatio` limitado a `2` (`1.5` en móvil) para rendimiento fluido.
+- **Capas offscreen cacheadas (`OffscreenSceneCache`):**
+  - Cielo nocturno profundo (`#050a18`, `#0b1a33`) con Vía Láctea y micro-estrellas deterministas.
+  - Colinas de Judea, ciudad de Belén con ventanas cálidas y olivos.
+  - Establo rústico de piedra y madera, Sagrada Familia, Reyes/pastores y animales con *rim light*.
+  - Interior del establo (muro de piedra, ventana superior derecha, suelo de paja, María en oración y pesebre de madera).
+  - Copias desenfocadas a baja resolución (`blurScale`) para simular **profundidad de campo (DoF)** progresiva a 60 fps.
+- **Atlas de sprites radiales (`buildSpriteAtlas`):** Precalcula halos, nieve y bloom para evitar crear gradientes en cada frame.
+- **Pools de partículas reutilizables (`ProceduralAtmosphere`):** Nieve con viento lateral siempre activa, partículas doradas ascendentes, motas en el haz de luz y chispas de la estrella fugaz.
 
 ---
 
-## Cómo funciona la experiencia
+## Secuencia continua (reloj normalizado `0 → 1`)
 
-1. **Pantalla de Inicio (Hero):**
-   Cielo estrellado nocturno (`#050a18`) con nieve suave y un botón central **Play** con pulso dorado (`#ffcf70`). Al hacer clic, una máscara radial dorada (`mix-blend-mode: screen`) envuelve la transición de entrada sin cortes.
-2. **Escena Principal (Nacimiento — `escena1.jpeg` y `escena2.jpeg`):**
-   - Efecto **Ken Burns** continuo (`object-fit: cover`) con unificación cromática global (`filter: sepia(0.15) contrast(1.05) brightness(0.95)`) y viñeta nocturna (`box-shadow: inset`).
-   - Canvas 2D superpuesto con nieve física (viento lateral, profundidad y paleta fría/dorada), partículas doradas ascendentes y resplandor pulsante sobre la estrella que se intensifica al avanzar.
-   - Transición híbrida: avanza automáticamente (~10 s) o responde en tiempo real al scroll con zoom suave hacia el pesebre y parallax 3D diferenciado entre fondo y nieve.
-3. **Escena Interior (María y el pesebre — `escena3.jpeg`):**
-   - Fundido cruzado enmascarado por un destello cálido de luz (*Light Leak / Bloom*).
-   - Mantiene la nieve y añade un **haz de luz diagonal** animado con parpadeo (*shimmer*) desde la ventana superior derecha junto con motas doradas flotantes.
-   - Tras ~7 s (o al continuar haciendo scroll), un nuevo destello dorado da paso al cierre.
-4. **Cierre (Estrella fugaz y "¡Feliz Navidad!"):**
-   - El **mismo objeto `BethlehemStar`** presente desde la Escena 1 viaja a la ventana de la Escena 3 y desde allí se lanza en diagonal desde la esquina superior derecha hacia el centro, dejando una estela de gradiente y chispas.
-   - Al alcanzar el centro, estalla en un bloom radial dorado que revela **«¡Feliz Navidad!»** en tipografía serif elegante (`Cinzel` / `Playfair Display`) junto al botón **«Volver a ver»**, que reinicia la experiencia con un fade suave.
+La línea de tiempo avanza automáticamente bajo `requestAnimationFrame` (~`21.5 s` en total) y responde al **scroll / gesto táctil** para acelerar o retroceder en cualquier momento:
+
+1. **Fase 0 — Inicio:** Cielo estrellado con parpadeo senoidal y botón **Play** flotante. Al pulsarlo, la cámara inicia un zoom-out suave hacia el establo.
+2. **Fase 1 — Nacimiento exterior:** Colinas, pueblo iluminado, establo rústico, haz de luz de la estrella guía, faroles parpadeantes, nieve con viento y polvo dorado ascendente.
+3. **Fase 2 — Acercamiento al pesebre / María:** Zoom-in continuo hacia el arco iluminado envuelto en un destello cálido (*bloom*) y desenfoque progresivo del fondo, dando paso al interior dibujado proceduralmente con el haz diagonal de la ventana.
+4. **Fase 3 — Cierre:** El mismo objeto `BethlehemStar` se desprende como estrella fugaz, cruza en diagonal dejando estela de partículas y estalla en un resplandor radial dorado que revela **«¡Feliz Navidad!»** (`Cinzel` / `Playfair Display`) y el botón **«Volver a ver»**.
 
 ---
 
 ## Personalización rápida
 
-Dentro de `script.js` puedes ajustar `CONFIG`:
-
-- **`CONFIG.durationsMs`**:
-  - `nativityAct`: duración automática de Escenas 1 y 2 (`10000` ms por defecto).
-  - `interiorAct`: duración automática de Escena 3 (`7000` ms por defecto).
-- **`CONFIG.performance`**:
-  - Límites independientes de estrellas, copos de nieve, partículas doradas y chispas para escritorio (`*Desktop`) y móvil (`*Mobile`).
+En `script.js` puedes ajustar:
+- `AUTO_DURATION_SEC`: duración total del recorrido automático.
+- `TIMELINE`: hitos normalizados (`0.00` a `1.00`) de cada fase y transición.
+- `buildQualityProfile()`: límites de `maxDpr`, `offscreenScale`, `blurScale` y cantidad de partículas para escritorio y móvil.
 
 ---
 
 ## Vista previa local
 
-Puedes abrir `index.html` directamente en tu navegador o iniciar un servidor local ligero:
+Abre `index.html` directamente en tu navegador o sirve la carpeta con un servidor estático:
 
 ```bash
-# Con Python 3
-python -m http.server 8080
-
-# O con Node.js (npx)
+# Con Node.js
 npx serve .
-```
 
-Luego visita `http://localhost:8080` (y prueba también en el modo responsivo móvil de DevTools).
+# O con Python 3
+python -m http.server 8080
+```
