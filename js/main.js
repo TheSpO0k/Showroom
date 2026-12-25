@@ -9,7 +9,7 @@
 
   const STAGE_W = 1600;
   const STAGE_H = 900;
-  const FINALE_DELAY_SEC = 6.8; // Appears right after shooting star + manger glow
+  const FINALE_DELAY_SEC = 5.0; // Appears 5 seconds after the scene loads
 
   // =========================================================================
   // 1. ASSET MANIFEST (Strict relative paths for GitHub Pages compatibility)

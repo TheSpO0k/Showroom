@@ -8,7 +8,7 @@ Experiencia animada interactiva en formato **16:9** construida con **HTML5 Canva
 
 ## 🌟 Características
 
-- **Cierre festivo "¡Feliz Navidad!":** Aparece suavemente al finalizar la secuencia principal (~6.8 s) con tipografía decorativa (`Fredoka` + SVG dorado degradado con contorno oscuro, sombra y resplandor cálido), partículas destellantes y un botón discreto de **"Volver a ver"** que reinicia el recorrido.
+- **Cierre festivo "¡Feliz Navidad!":** Aparece suavemente a los 5 segundos de cargada la pantalla con tipografía decorativa (`Fredoka` + SVG dorado degradado con contorno oscuro, sombra y resplandor cálido), partículas destellantes y un botón discreto de **"Volver a ver"** que reinicia el recorrido.
 - **Cielo nocturno vivo:** Estrella de Belén con pulso luminoso y haz cálido hacia el establo, nubes nocturnas a la deriva, cúmulos estelares centelleantes, polvo estelar flotante y estrellas fugaces periódicas cada 4.5–7 segundos.
 - **Iluminación cálida:** Los tres faroles del establo y las ventanas lejanas de Belén emiten un parpadeo ámbar orgánico.
 - **Aura del Niño Jesús:** Resplandor dorado pulsante alrededor del pesebre.
