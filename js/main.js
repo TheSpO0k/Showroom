@@ -1344,6 +1344,11 @@
     preloaderEl.classList.add('is-done');
     if (new URLSearchParams(window.location.search).get('finale') === '1') {
       showFinale();
+    } else {
+      // Guaranteed trigger after FINALE_DELAY_SEC even if rAF is throttled
+      window.setTimeout(() => {
+        if (!isPaused && !finaleVisible) showFinale();
+      }, FINALE_DELAY_SEC * 1000);
     }
     startLoop();
   }
