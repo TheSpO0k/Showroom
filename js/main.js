@@ -9,7 +9,7 @@
 
   const STAGE_W = 1600;
   const STAGE_H = 900;
-  const FINALE_DELAY_SEC = 5.0; // Appears 5 seconds after the scene loads
+  const FINALE_DELAY_SEC = 3.0; // Appears 5 seconds after the scene loads
 
   // =========================================================================
   // 1. ASSET MANIFEST (Strict relative paths for GitHub Pages compatibility)
@@ -1232,10 +1232,10 @@
   function toggleFullscreen() {
     const fsEl = document.fullscreenElement || document.webkitFullscreenElement;
     if (!fsEl) {
-      if (stageEl.requestFullscreen) stageEl.requestFullscreen().catch(() => {});
+      if (stageEl.requestFullscreen) stageEl.requestFullscreen().catch(() => { });
       else if (stageEl.webkitRequestFullscreen) stageEl.webkitRequestFullscreen();
     } else {
-      if (document.exitFullscreen) document.exitFullscreen().catch(() => {});
+      if (document.exitFullscreen) document.exitFullscreen().catch(() => { });
       else if (document.webkitExitFullscreen) document.webkitExitFullscreen();
     }
   }
