@@ -1,59 +1,75 @@
 <!DOCTYPE html>
 <html lang="es">
-
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <meta name="theme-color" content="#050a18" />
-  <meta name="description"
-    content="Showroom navideño inmersivo 100% procedural dibujado en Canvas 2D con cámara continua, luz volumétrica, nieve y estrella guía." />
-  <title>Noche de Luz — Showroom Navideño</title>
-
-  <!-- Tipografías serif elegantes para el cierre (Cinzel & Playfair Display) -->
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link
-    href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;700&family=Playfair+Display:ital,wght@0,500;1,400&display=swap"
-    rel="stylesheet" />
-
-  <link rel="stylesheet" href="styles.css" />
+  <meta name="description" content="Nacimiento de Belén — Animación web interactiva 16:9 en HTML5 Canvas con estilo cartoon." />
+  <title>Nacimiento de Belén — Animación Interactiva</title>
+  <link rel="stylesheet" href="./css/styles.css" />
 </head>
+<body>
+  <main class="viewport" id="viewport">
+    <div class="stage" id="stage" role="application" aria-label="Escena animada interactiva del Nacimiento de Belén. Haz clic o toca sobre los personajes y animales para saludarlos.">
+      <canvas id="animationCanvas" width="1600" height="900"></canvas>
 
-<body class="is-locked">
-  <!-- Pista invisible de scroll que acelera y controla la línea de tiempo (0 → 1) -->
-  <div id="scroll-track" class="scroll-track" aria-hidden="true"></div>
+      <!-- Subtle interactive hint (fades out after first interaction) -->
+      <div class="hint-pill" id="hintPill" aria-hidden="true">
+        <span class="hint-star">✦</span> Toca los personajes o la estrella
+      </div>
 
-  <!-- Único lienzo fullscreen fijo: toda la experiencia visual se dibuja aquí -->
-  <canvas id="showroom-canvas" aria-label="Experiencia navideña procedural animada"></canvas>
+      <!-- Character tooltip on hover -->
+      <div class="character-tooltip" id="characterTooltip" aria-live="polite"></div>
 
-  <!-- Fase 0: Botón flotante "Play" -->
-  <div id="hero-overlay" class="overlay hero-overlay" role="region" aria-label="Inicio">
-    <button id="btn-play" type="button" class="play-button" aria-label="Iniciar experiencia navideña">
-      <span class="play-pulse-ring play-pulse-ring-1" aria-hidden="true"></span>
-      <span class="play-pulse-ring play-pulse-ring-2" aria-hidden="true"></span>
-      <span class="play-core" aria-hidden="true">
-        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-          <path d="M8 5.14v14l11-7-11-7z" />
-        </svg>
-      </span>
-    </button>
-  </div>
+      <!-- Discreet corner controls -->
+      <div class="controls" role="toolbar" aria-label="Controles de la animación">
+        <button type="button" class="ctrl-btn" id="btnPlayPause" aria-label="Pausar animación" aria-pressed="false" title="Pausar / Reproducir (Espacio)">
+          <svg class="icon-pause" viewBox="0 0 24 24" aria-hidden="true">
+            <rect x="6" y="5" width="4" height="14" rx="1.5" />
+            <rect x="14" y="5" width="4" height="14" rx="1.5" />
+          </svg>
+          <svg class="icon-play" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M7 5.5v13l11-6.5z" />
+          </svg>
+          <span class="ctrl-label">Pausar</span>
+        </button>
 
-  <!-- Fase 3: Overlay final con mensaje "¡Feliz Navidad!" y botón "Volver a ver" -->
-  <div id="finale-overlay" class="overlay finale-overlay" role="region" aria-label="Mensaje de cierre"
-    aria-hidden="true">
-    <h1 class="finale-title">¡Feliz Navidad!</h1>
-    <button id="btn-replay" type="button" class="replay-button">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"
-        stroke-linejoin="round" aria-hidden="true">
-        <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
-        <path d="M3 3v5h5" />
-      </svg>
-      <span>Volver a ver</span>
-    </button>
-  </div>
+        <button type="button" class="ctrl-btn" id="btnSound" aria-label="Silenciar efectos de sonido" aria-pressed="false" title="Activar / Silenciar sonido">
+          <svg class="icon-sound-on" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M4 9.5v5h4l5 4.5V5L8 9.5H4z" />
+            <path d="M16.5 8.5a5 5 0 0 1 0 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+            <path d="M19 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+          </svg>
+          <svg class="icon-sound-off" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M4 9.5v5h4l5 4.5V5L8 9.5H4z" />
+            <path d="M16 9l5 6M21 9l-5 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+          </svg>
+        </button>
 
-  <script src="script.js"></script>
+        <button type="button" class="ctrl-btn" id="btnFullscreen" aria-label="Pantalla completa" aria-pressed="false" title="Pantalla Completa">
+          <svg class="icon-fs-enter" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+          <svg class="icon-fs-exit" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+          <span class="ctrl-label">Pantalla Completa</span>
+        </button>
+      </div>
+
+      <!-- Stylized Preloader -->
+      <div class="preloader" id="preloader" role="status" aria-live="polite">
+        <div class="preloader-card">
+          <div class="preloader-star" aria-hidden="true"></div>
+          <p class="preloader-title">Nacimiento de Belén</p>
+          <div class="preloader-bar" aria-hidden="true">
+            <div class="preloader-fill" id="preloaderFill"></div>
+          </div>
+          <p class="preloader-text" id="preloaderText">Preparando escena... 0%</p>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <script src="./js/main.js" defer></script>
 </body>
-
 </html>

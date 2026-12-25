@@ -1,0 +1,335 @@
+/* ==========================================================================
+   Nacimiento de Belén — Estilos Responsive 16:9 y Controles Discretos
+   ========================================================================== */
+
+:root {
+  --bg-night: #070d1b;
+  --bg-night-radial: #112244;
+  --gold: #f8d477;
+  --gold-soft: rgba(248, 212, 119, 0.35);
+  --panel-bg: rgba(11, 20, 40, 0.68);
+  --panel-border: rgba(248, 212, 119, 0.28);
+  --text-light: #f6efe0;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html,
+body {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: radial-gradient(circle at 50% 35%, var(--bg-night-radial) 0%, var(--bg-night) 75%);
+  color: var(--text-light);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* Centered 16:9 letterbox container */
+.viewport {
+  width: 100vw;
+  height: 100vh;
+  height: 100dvh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+
+.stage {
+  position: relative;
+  width: min(100vw, calc(100dvh * 16 / 9));
+  height: min(100dvh, calc(100vw * 9 / 16));
+  aspect-ratio: 16 / 9;
+  background-color: #0b1833;
+  box-shadow:
+    0 24px 70px rgba(0, 0, 0, 0.72),
+    0 0 0 1px rgba(248, 212, 119, 0.14);
+  overflow: hidden;
+  border-radius: 6px;
+}
+
+.stage:fullscreen,
+.stage:-webkit-full-screen {
+  width: 100vw;
+  height: 100vh;
+  border-radius: 0;
+  box-shadow: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #060b17;
+}
+
+.stage:fullscreen #animationCanvas,
+.stage:-webkit-full-screen #animationCanvas {
+  width: min(100vw, calc(100vh * 16 / 9));
+  height: min(100vh, calc(100vw * 9 / 16));
+}
+
+#animationCanvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: manipulation;
+  cursor: default;
+}
+
+#animationCanvas.is-hovering {
+  cursor: pointer;
+}
+
+/* ==========================================================================
+   Discreet Corner Controls
+   ========================================================================== */
+.controls {
+  position: absolute;
+  right: 14px;
+  bottom: 14px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  z-index: 20;
+  opacity: 0.78;
+  transition: opacity 0.25s ease;
+}
+
+.controls:hover,
+.controls:focus-within {
+  opacity: 1;
+}
+
+.ctrl-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 11px;
+  border-radius: 999px;
+  border: 1px solid var(--panel-border);
+  background: var(--panel-bg);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  color: var(--text-light);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  cursor: pointer;
+  transition: transform 0.16s ease, background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.ctrl-btn:hover {
+  background: rgba(20, 36, 70, 0.88);
+  border-color: rgba(248, 212, 119, 0.6);
+  box-shadow: 0 0 14px rgba(248, 212, 119, 0.2);
+}
+
+.ctrl-btn:active {
+  transform: scale(0.95);
+}
+
+.ctrl-btn:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+}
+
+.ctrl-btn svg {
+  width: 15px;
+  height: 15px;
+  fill: currentColor;
+  flex-shrink: 0;
+}
+
+/* Toggle icons */
+.ctrl-btn .icon-play,
+.ctrl-btn .icon-sound-off,
+.ctrl-btn .icon-fs-exit {
+  display: none;
+}
+
+.ctrl-btn.is-paused .icon-pause { display: none; }
+.ctrl-btn.is-paused .icon-play { display: block; }
+
+.ctrl-btn.is-muted .icon-sound-on { display: none; }
+.ctrl-btn.is-muted .icon-sound-off { display: block; }
+
+.ctrl-btn.is-fullscreen .icon-fs-enter { display: none; }
+.ctrl-btn.is-fullscreen .icon-fs-exit { display: block; }
+
+/* ==========================================================================
+   Subtle Hint & Hover Tooltip
+   ========================================================================== */
+.hint-pill {
+  position: absolute;
+  left: 14px;
+  bottom: 14px;
+  z-index: 15;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--panel-border);
+  background: var(--panel-bg);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  font-size: 12px;
+  color: rgba(246, 239, 224, 0.9);
+  pointer-events: none;
+  opacity: 0.85;
+  transition: opacity 0.6s ease, transform 0.6s ease;
+}
+
+.hint-pill.is-hidden {
+  opacity: 0;
+  transform: translateY(6px);
+}
+
+.hint-star {
+  color: var(--gold);
+  margin-right: 4px;
+}
+
+.character-tooltip {
+  position: absolute;
+  z-index: 18;
+  padding: 5px 11px;
+  border-radius: 999px;
+  border: 1px solid rgba(248, 212, 119, 0.55);
+  background: rgba(11, 20, 42, 0.85);
+  color: var(--gold);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  pointer-events: none;
+  white-space: nowrap;
+  transform: translate(-50%, -100%);
+  opacity: 0;
+  transition: opacity 0.16s ease;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4);
+}
+
+.character-tooltip.is-visible {
+  opacity: 1;
+}
+
+/* ==========================================================================
+   Stylized Preloader
+   ========================================================================== */
+.preloader {
+  position: absolute;
+  inset: 0;
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(circle at 50% 42%, #172d58 0%, #091329 75%);
+  transition: opacity 0.55s ease, visibility 0.55s ease;
+}
+
+.preloader.is-done {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.preloader-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  padding: 28px 36px;
+}
+
+.preloader-star {
+  width: 44px;
+  height: 44px;
+  position: relative;
+  background: radial-gradient(circle, #fff8d6 0%, #f8d477 45%, rgba(248, 212, 119, 0) 75%);
+  clip-path: polygon(50% 0%, 60% 40%, 100% 50%, 60% 60%, 50% 100%, 40% 60%, 0% 50%, 40% 40%);
+  animation: starPulse 1.6s ease-in-out infinite;
+  filter: drop-shadow(0 0 14px rgba(248, 212, 119, 0.85));
+}
+
+@keyframes starPulse {
+  0%, 100% { transform: scale(0.88) rotate(0deg); opacity: 0.85; }
+  50% { transform: scale(1.16) rotate(22deg); opacity: 1; }
+}
+
+.preloader-title {
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--gold);
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.5);
+}
+
+.preloader-bar {
+  width: 190px;
+  height: 5px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.14);
+  overflow: hidden;
+}
+
+.preloader-fill {
+  width: 0%;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #e7a93c, #fff1b8);
+  transition: width 0.2s ease;
+}
+
+.preloader-text {
+  font-size: 12px;
+  color: rgba(246, 239, 224, 0.78);
+}
+
+/* ==========================================================================
+   Responsive tweaks for compact mobile screens
+   ========================================================================== */
+@media (max-width: 640px) {
+  .stage {
+    border-radius: 0;
+  }
+
+  .controls {
+    right: 8px;
+    bottom: 8px;
+    gap: 6px;
+  }
+
+  .ctrl-btn {
+    padding: 7px 9px;
+  }
+
+  .ctrl-label {
+    display: none;
+  }
+
+  .hint-pill {
+    left: 8px;
+    bottom: 8px;
+    font-size: 11px;
+    padding: 5px 10px;
+  }
+}
+
+/* ==========================================================================
+   Accessibility: prefers-reduced-motion
+   ========================================================================== */
+@media (prefers-reduced-motion: reduce) {
+  .preloader-star {
+    animation: none;
+  }
+
+  .ctrl-btn,
+  .hint-pill,
+  .preloader {
+    transition-duration: 0.01ms !important;
+  }
+}
