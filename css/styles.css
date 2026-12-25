@@ -1,15 +1,19 @@
 /* ==========================================================================
-   Nacimiento de Belén — Estilos Responsive 16:9 y Controles Discretos
+   Nacimiento de Belén — Diseño 100% Responsive + Cierre "¡Feliz Navidad!"
    ========================================================================== */
 
 :root {
-  --bg-night: #070d1b;
-  --bg-night-radial: #112244;
+  --bg-night: #081226;
+  --bg-night-top: #0d1c3c;
   --gold: #f8d477;
-  --gold-soft: rgba(248, 212, 119, 0.35);
-  --panel-bg: rgba(11, 20, 40, 0.68);
-  --panel-border: rgba(248, 212, 119, 0.28);
+  --gold-bright: #fff4c2;
+  --panel-bg: rgba(11, 20, 40, 0.72);
+  --panel-border: rgba(248, 212, 119, 0.34);
   --text-light: #f6efe0;
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
 }
 
 *,
@@ -22,57 +26,37 @@
 
 html,
 body {
-  width: 100%;
-  height: 100%;
+  width: 100vw;
+  height: 100vh;
+  height: 100dvh;
   overflow: hidden;
-  background: radial-gradient(circle at 50% 35%, var(--bg-night-radial) 0%, var(--bg-night) 75%);
+  background: linear-gradient(180deg, var(--bg-night-top) 0%, var(--bg-night) 100%);
   color: var(--text-light);
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   -webkit-font-smoothing: antialiased;
   user-select: none;
   -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
 }
 
-/* Centered 16:9 letterbox container */
+/* Full-bleed responsive viewport with zero scrollbars */
 .viewport {
   width: 100vw;
   height: 100vh;
   height: 100dvh;
+  overflow: hidden;
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
 }
 
 .stage {
   position: relative;
-  width: min(100vw, calc(100dvh * 16 / 9));
-  height: min(100dvh, calc(100vw * 9 / 16));
-  aspect-ratio: 16 / 9;
-  background-color: #0b1833;
-  box-shadow:
-    0 24px 70px rgba(0, 0, 0, 0.72),
-    0 0 0 1px rgba(248, 212, 119, 0.14);
-  overflow: hidden;
-  border-radius: 6px;
-}
-
-.stage:fullscreen,
-.stage:-webkit-full-screen {
   width: 100vw;
   height: 100vh;
-  border-radius: 0;
-  box-shadow: none;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: #060b17;
-}
-
-.stage:fullscreen #animationCanvas,
-.stage:-webkit-full-screen #animationCanvas {
-  width: min(100vw, calc(100vh * 16 / 9));
-  height: min(100vh, calc(100vw * 9 / 16));
+  height: 100dvh;
+  overflow: hidden;
+  background: linear-gradient(180deg, #0d1c3c 0%, #10254b 65%, #3d2c1b 100%);
 }
 
 #animationCanvas {
@@ -88,17 +72,208 @@ body {
 }
 
 /* ==========================================================================
-   Discreet Corner Controls
+   Festive Finale Overlay: "¡Feliz Navidad!"
+   Positioned cleanly in the upper sky — NEVER covers character faces or Star!
+   ========================================================================== */
+.finale-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 16;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  padding-top: max(calc(var(--safe-top) + 8px), clamp(10px, 1.8dvh, 20px));
+  padding-left: max(12px, var(--safe-left));
+  padding-right: max(12px, var(--safe-right));
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.55s ease, visibility 0.55s ease;
+}
+
+.finale-overlay.is-visible {
+  opacity: 1;
+  visibility: visible;
+}
+
+.finale-banner {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  max-width: 100%;
+  transform: scale(0.85) translateY(-10px);
+  opacity: 0;
+  will-change: transform, opacity;
+  transition:
+    transform 0.85s cubic-bezier(0.22, 1.28, 0.36, 1),
+    opacity 0.6s ease-out;
+}
+
+.finale-overlay.is-visible .finale-banner {
+  transform: scale(1) translateY(0);
+  opacity: 1;
+}
+
+.finale-svg {
+  width: clamp(240px, 40vw, 540px);
+  max-width: 100%;
+  height: auto;
+  overflow: visible;
+  display: block;
+  animation: finaleFloat 3.8s ease-in-out infinite;
+}
+
+.finale-text {
+  font-family: "Fredoka", "Baloo 2", "Trebuchet MS", "Comic Sans MS", cursive, sans-serif;
+  font-size: 92px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  stroke: #2a1509;
+  stroke-width: 7px;
+  stroke-linejoin: round;
+  paint-order: stroke fill;
+}
+
+@keyframes finaleFloat {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-4px); }
+}
+
+/* Twinkling star accents around the title */
+.finale-sparkle {
+  position: absolute;
+  color: var(--gold-bright);
+  font-size: clamp(13px, 2vw, 22px);
+  text-shadow: 0 0 12px rgba(255, 224, 125, 0.95);
+  pointer-events: none;
+  animation: sparkleTwinkle 2.1s ease-in-out infinite;
+}
+
+.finale-sparkle--tl { top: 2%; left: 1%; animation-delay: 0s; }
+.finale-sparkle--tc { top: -10%; left: 48%; animation-delay: 0.35s; font-size: clamp(10px, 1.4vw, 16px); }
+.finale-sparkle--tr { top: 0%; right: 2%; animation-delay: 0.65s; }
+.finale-sparkle--bl { bottom: 6%; left: 6%; animation-delay: 1.05s; font-size: clamp(11px, 1.5vw, 17px); }
+.finale-sparkle--bc { bottom: -12%; left: 32%; animation-delay: 1.4s; font-size: clamp(9px, 1.3vw, 15px); }
+.finale-sparkle--br { bottom: 4%; right: 6%; animation-delay: 1.75s; font-size: clamp(11px, 1.5vw, 17px); }
+
+@keyframes sparkleTwinkle {
+  0%, 100% { opacity: 0.35; transform: scale(0.75) rotate(0deg); }
+  50% { opacity: 1; transform: scale(1.22) rotate(18deg); }
+}
+
+/* Discreet "Volver a ver" button (>= 44x44px touch target)
+   In landscape/desktop: pinned cleanly in top-right sky so it NEVER overlaps
+   the Star of Bethlehem, character faces, or bottom corner controls. */
+.replay-btn {
+  position: absolute;
+  top: max(12px, calc(var(--safe-top) + 10px));
+  right: max(12px, calc(var(--safe-right) + 10px));
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: 999px;
+  border: 1px solid rgba(248, 212, 119, 0.55);
+  background: rgba(11, 21, 44, 0.78);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  color: var(--gold-bright);
+  font-size: clamp(12px, 1.4vw, 14px);
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  cursor: pointer;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.42);
+  opacity: 0;
+  transform: translateY(-6px);
+  transition:
+    transform 0.35s ease,
+    opacity 0.45s ease 0.25s,
+    background-color 0.2s ease,
+    border-color 0.2s ease,
+    box-shadow 0.2s ease;
+}
+
+.finale-overlay.is-visible .replay-btn {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.replay-btn:hover {
+  background: rgba(24, 42, 82, 0.92);
+  border-color: rgba(255, 232, 150, 0.88);
+  box-shadow: 0 0 18px rgba(248, 212, 119, 0.35);
+}
+
+.replay-btn:active {
+  transform: scale(0.95);
+}
+
+.replay-btn:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+}
+
+.replay-btn svg {
+  width: 17px;
+  height: 17px;
+  fill: currentColor;
+  flex-shrink: 0;
+}
+
+/* Portrait phone framing: place title & replay button gracefully in the open upper starry sky */
+@media (orientation: portrait) {
+  .finale-overlay {
+    padding-top: max(calc(var(--safe-top) + 28px), 8.5dvh);
+    gap: clamp(10px, 1.8dvh, 18px);
+  }
+
+  .finale-svg {
+    width: clamp(240px, 86vw, 520px);
+  }
+
+  .replay-btn {
+    position: static;
+    transform: translateY(6px);
+  }
+}
+
+/* Short landscape phones (e.g., 844x390): keep title sleek above the Star of Bethlehem */
+@media (orientation: landscape) and (max-height: 460px) {
+  .finale-overlay {
+    padding-top: max(5px, var(--safe-top));
+  }
+
+  .finale-svg {
+    width: clamp(210px, 34vw, 340px);
+  }
+
+  .replay-btn {
+    top: max(8px, var(--safe-top));
+    right: max(10px, calc(var(--safe-right) + 8px));
+    min-height: 44px;
+    padding: 0 13px;
+    font-size: 12px;
+  }
+}
+
+/* ==========================================================================
+   Discreet Touch-Friendly Corner Controls (min 44x44px + safe-area insets)
    ========================================================================== */
 .controls {
   position: absolute;
-  right: 14px;
-  bottom: 14px;
+  right: max(12px, calc(var(--safe-right) + 10px));
+  bottom: max(12px, calc(var(--safe-bottom) + 10px));
   display: flex;
   align-items: center;
   gap: 8px;
   z-index: 20;
-  opacity: 0.78;
+  opacity: 0.84;
   transition: opacity 0.25s ease;
 }
 
@@ -110,15 +285,18 @@ body {
 .ctrl-btn {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 7px 11px;
+  justify-content: center;
+  gap: 7px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 13px;
   border-radius: 999px;
   border: 1px solid var(--panel-border);
   background: var(--panel-bg);
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
   color: var(--text-light);
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 500;
   letter-spacing: 0.01em;
   cursor: pointer;
@@ -126,9 +304,9 @@ body {
 }
 
 .ctrl-btn:hover {
-  background: rgba(20, 36, 70, 0.88);
-  border-color: rgba(248, 212, 119, 0.6);
-  box-shadow: 0 0 14px rgba(248, 212, 119, 0.2);
+  background: rgba(20, 36, 70, 0.9);
+  border-color: rgba(248, 212, 119, 0.65);
+  box-shadow: 0 0 14px rgba(248, 212, 119, 0.22);
 }
 
 .ctrl-btn:active {
@@ -141,8 +319,8 @@ body {
 }
 
 .ctrl-btn svg {
-  width: 15px;
-  height: 15px;
+  width: 18px;
+  height: 18px;
   fill: currentColor;
   flex-shrink: 0;
 }
@@ -168,19 +346,19 @@ body {
    ========================================================================== */
 .hint-pill {
   position: absolute;
-  left: 14px;
-  bottom: 14px;
+  left: max(12px, calc(var(--safe-left) + 10px));
+  bottom: max(14px, calc(var(--safe-bottom) + 12px));
   z-index: 15;
-  padding: 6px 12px;
+  padding: 8px 14px;
   border-radius: 999px;
   border: 1px solid var(--panel-border);
   background: var(--panel-bg);
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
-  font-size: 12px;
-  color: rgba(246, 239, 224, 0.9);
+  font-size: clamp(11px, 1.3vw, 13px);
+  color: rgba(246, 239, 224, 0.92);
   pointer-events: none;
-  opacity: 0.85;
+  opacity: 0.88;
   transition: opacity 0.6s ease, transform 0.6s ease;
 }
 
@@ -200,7 +378,7 @@ body {
   padding: 5px 11px;
   border-radius: 999px;
   border: 1px solid rgba(248, 212, 119, 0.55);
-  background: rgba(11, 20, 42, 0.85);
+  background: rgba(11, 20, 42, 0.86);
   color: var(--gold);
   font-size: 12px;
   font-weight: 600;
@@ -248,7 +426,6 @@ body {
 .preloader-star {
   width: 44px;
   height: 44px;
-  position: relative;
   background: radial-gradient(circle, #fff8d6 0%, #f8d477 45%, rgba(248, 212, 119, 0) 75%);
   clip-path: polygon(50% 0%, 60% 40%, 100% 50%, 60% 60%, 50% 100%, 40% 60%, 0% 50%, 40% 40%);
   animation: starPulse 1.6s ease-in-out infinite;
@@ -261,7 +438,7 @@ body {
 }
 
 .preloader-title {
-  font-size: 18px;
+  font-size: clamp(16px, 3vw, 20px);
   font-weight: 600;
   letter-spacing: 0.04em;
   color: var(--gold);
@@ -290,21 +467,13 @@ body {
 }
 
 /* ==========================================================================
-   Responsive tweaks for compact mobile screens
+   Compact Mobile Controls Layout (keep >= 44x44px icon buttons)
    ========================================================================== */
-@media (max-width: 640px) {
-  .stage {
-    border-radius: 0;
-  }
-
-  .controls {
-    right: 8px;
-    bottom: 8px;
-    gap: 6px;
-  }
-
+@media (max-width: 720px), (max-height: 460px) {
   .ctrl-btn {
-    padding: 7px 9px;
+    padding: 0;
+    width: 44px;
+    height: 44px;
   }
 
   .ctrl-label {
@@ -312,10 +481,10 @@ body {
   }
 
   .hint-pill {
-    left: 8px;
-    bottom: 8px;
-    font-size: 11px;
-    padding: 5px 10px;
+    max-width: calc(100vw - 180px);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 }
 
@@ -323,13 +492,18 @@ body {
    Accessibility: prefers-reduced-motion
    ========================================================================== */
 @media (prefers-reduced-motion: reduce) {
-  .preloader-star {
-    animation: none;
+  .preloader-star,
+  .finale-svg,
+  .finale-sparkle {
+    animation: none !important;
   }
 
   .ctrl-btn,
+  .replay-btn,
   .hint-pill,
-  .preloader {
+  .preloader,
+  .finale-overlay,
+  .finale-banner {
     transition-duration: 0.01ms !important;
   }
 }

@@ -1,13 +1,15 @@
 /**
- * Nacimiento de Belén — Interactive 16:9 HTML5 Canvas Animation
- * 60 FPS requestAnimationFrame loop, sprite micro-animations, sky particles,
- * warm lantern flicker, interactive character greetings & Web Audio chimes.
+ * Nacimiento de Belén — Interactive Responsive HTML5 Canvas Animation
+ * 60 FPS requestAnimationFrame loop, smart desktop/portrait/landscape framing,
+ * festive "¡Feliz Navidad!" finale with replay, sprite micro-animations,
+ * sky particles, warm lantern flicker & touch-friendly Web Audio chimes.
  */
 (() => {
   'use strict';
 
   const STAGE_W = 1600;
   const STAGE_H = 900;
+  const FINALE_DELAY_SEC = 6.8; // Appears right after shooting star + manger glow
 
   // =========================================================================
   // 1. ASSET MANIFEST (Strict relative paths for GitHub Pages compatibility)
@@ -29,7 +31,6 @@
     oveja: './assets/oveja.webp'
   };
 
-  // Frame counts for horizontal sprite strips
   const SPRITE_FRAMES = {
     jesus_manger: 3,
     maria: 3,
@@ -52,6 +53,8 @@
   const preloaderTextEl = document.getElementById('preloaderText');
   const hintPillEl = document.getElementById('hintPill');
   const tooltipEl = document.getElementById('characterTooltip');
+  const finaleOverlayEl = document.getElementById('finaleOverlay');
+  const btnReplay = document.getElementById('btnReplay');
   const btnPlayPause = document.getElementById('btnPlayPause');
   const btnSound = document.getElementById('btnSound');
   const btnFullscreen = document.getElementById('btnFullscreen');
@@ -65,8 +68,22 @@
   let rafId = null;
   let lastTimestamp = 0;
   let elapsed = 0;
+  let sequenceTime = 0;
+  let finaleVisible = false;
+  let finaleSparkleCooldown = 0;
   let hoveredActor = null;
   let hasInteracted = false;
+
+  // Responsive camera transform (maps 1600x900 logical stage -> CSS viewport px)
+  const camera = {
+    cssW: 1280,
+    cssH: 720,
+    dpr: 1,
+    scale: 1,
+    offsetX: 0,
+    offsetY: 0,
+    isPortrait: false
+  };
 
   // =========================================================================
   // 3. OPTIONAL WEB AUDIO API MUSIC-BOX CHIME (Zero external audio files!)
@@ -82,7 +99,6 @@
       if (audioCtx.state === 'suspended') audioCtx.resume();
 
       const now = audioCtx.currentTime;
-      // Soft two-note music-box bell
       const notes = [noteFreq, noteFreq * 1.25];
       notes.forEach((freq, idx) => {
         const osc = audioCtx.createOscillator();
@@ -335,14 +351,12 @@
     }
   ];
 
-  // Runtime reaction state per actor
   ACTORS.forEach((a) => {
-    a.reactTime = 0; // > 0 during click celebration
+    a.reactTime = 0;
     a.reactDuration = 0.95;
     a.bounds = { x: 0, y: 0, w: 0, h: 0 };
   });
 
-  // Bethlehem Star interactive hotspot
   const BETHLEHEM_STAR = {
     x: 810,
     y: 178,
@@ -351,14 +365,12 @@
     reactDuration: 1.1
   };
 
-  // Three stable lanterns (matching bg_clean.webp)
   const LANTERNS = [
     { x: 665, y: 556, radius: 135, phase: 0.0, scale: 0.92 },
     { x: 966, y: 551, radius: 135, phase: 2.1, scale: 0.92 },
     { x: 1114, y: 575, radius: 155, phase: 4.3, scale: 1.05 }
   ];
 
-  // Warm Bethlehem town windows (subtle distant twinkle)
   const TOWN_WINDOWS = [
     { x: 162, y: 422, p: 0.3 }, { x: 204, y: 416, p: 1.5 }, { x: 230, y: 400, p: 2.8 },
     { x: 256, y: 426, p: 4.1 }, { x: 280, y: 454, p: 0.9 }, { x: 318, y: 438, p: 3.4 },
@@ -366,33 +378,30 @@
   ];
 
   // =========================================================================
-  // 5. PARTICLE SYSTEMS (Fixed-size pools — zero GC / memory leaks)
+  // 5. PARTICLE SYSTEMS (Fixed-size pools — zero memory leaks)
   // =========================================================================
-  // Background twinkling stars
-  const BG_STARS = Array.from({ length: 48 }, (_, i) => ({
+  const BG_STARS = Array.from({ length: 56 }, (_, i) => ({
     x: ((i * 197 + 43) % 1560) + 20,
-    y: ((i * 89 + 17) % 290) + 14,
+    y: ((i * 89 + 17) % 340) - 70, // extends subtly into upper sky for portrait framing
     size: 1.2 + (i % 4) * 0.75,
     speed: 1.4 + (i % 5) * 0.55,
     phase: i * 1.17
   }));
 
-  // Floating ambient golden stardust motes
   const DUST_MOTES = Array.from({ length: 34 }, (_, i) => ({
     x: (i * 137) % STAGE_W,
-    y: 120 + ((i * 83) % 690),
+    y: 80 + ((i * 83) % 730),
     r: 1.3 + (i % 3) * 0.9,
     vx: -6 + (i % 5) * 3,
     vy: -7 - (i % 4) * 2.5,
     phase: i * 0.95
   }));
 
-  // Shooting star state (fires every 4.5 - 7 seconds)
   const shootingStar = {
     active: false,
     t: 0,
     duration: 2.1,
-    cooldown: 2.2,
+    cooldown: 2.0,
     startX: 1460,
     startY: 75,
     endX: 760,
@@ -401,7 +410,6 @@
     ctrlY: 40
   };
 
-  // Interactive sparkle burst pool & floating greeting labels
   const MAX_SPARKLES = 160;
   const sparkles = [];
   const floatingLabels = [];
@@ -419,39 +427,32 @@
         size: 3 + Math.random() * 5.5,
         life: 0,
         maxLife: 0.65 + Math.random() * 0.5,
-        hue: Math.random() < 0.7 ? 45 : 32 // warm gold / amber
+        hue: Math.random() < 0.7 ? 45 : 32
       });
     }
   }
 
   function spawnFloatingLabel(x, y, text) {
     if (floatingLabels.length > 8) floatingLabels.shift();
-    floatingLabels.push({
-      x,
-      y,
-      text,
-      life: 0,
-      maxLife: 1.25
-    });
+    floatingLabels.push({ x, y, text, life: 0, maxLife: 1.25 });
   }
 
   function triggerShootingStar() {
     shootingStar.active = true;
     shootingStar.t = 0;
     shootingStar.duration = 1.85 + Math.random() * 0.45;
-    // Slight variation across the upper night sky
     const fromRight = Math.random() < 0.72;
     if (fromRight) {
-      shootingStar.startX = 1380 + Math.random() * 170;
+      shootingStar.startX = 1360 + Math.random() * 160;
       shootingStar.startY = 42 + Math.random() * 68;
-      shootingStar.endX = 620 + Math.random() * 240;
-      shootingStar.endY = 190 + Math.random() * 75;
+      shootingStar.endX = 620 + Math.random() * 220;
+      shootingStar.endY = 190 + Math.random() * 70;
       shootingStar.ctrlX = (shootingStar.startX + shootingStar.endX) * 0.5 + 40;
       shootingStar.ctrlY = Math.min(shootingStar.startY, shootingStar.endY) - 35;
     } else {
-      shootingStar.startX = 120 + Math.random() * 180;
+      shootingStar.startX = 140 + Math.random() * 160;
       shootingStar.startY = 48 + Math.random() * 60;
-      shootingStar.endX = 880 + Math.random() * 220;
+      shootingStar.endX = 880 + Math.random() * 200;
       shootingStar.endY = 175 + Math.random() * 65;
       shootingStar.ctrlX = (shootingStar.startX + shootingStar.endX) * 0.5;
       shootingStar.ctrlY = Math.min(shootingStar.startY, shootingStar.endY) - 30;
@@ -459,46 +460,129 @@
   }
 
   // =========================================================================
-  // 6. CANVAS SIZING (Crisp HiDPI scaling without layout thrash)
+  // 6. FESTIVE FINALE ("¡Feliz Navidad!" & "Volver a ver")
+  // =========================================================================
+  function showFinale() {
+    if (finaleVisible) return;
+    finaleVisible = true;
+    finaleOverlayEl.classList.add('is-visible');
+    finaleOverlayEl.setAttribute('aria-hidden', 'false');
+
+    // Burst subtle golden sparkles in the sky around the title area
+    const titleY = camera.isPortrait ? 40 : 120;
+    spawnSparkles(BETHLEHEM_STAR.x - 190, titleY, 10, 0.85);
+    spawnSparkles(BETHLEHEM_STAR.x, titleY - 15, 14, 1.0);
+    spawnSparkles(BETHLEHEM_STAR.x + 190, titleY, 10, 0.85);
+  }
+
+  function replaySequence() {
+    finaleVisible = false;
+    sequenceTime = 0;
+    finaleOverlayEl.classList.remove('is-visible');
+    finaleOverlayEl.setAttribute('aria-hidden', 'true');
+    shootingStar.active = false;
+    shootingStar.cooldown = 1.6;
+    BETHLEHEM_STAR.reactTime = BETHLEHEM_STAR.reactDuration;
+    spawnSparkles(BETHLEHEM_STAR.x, BETHLEHEM_STAR.y, 20, 1.1);
+    playChime(587.33);
+    if (isPaused) togglePlayPause();
+  }
+
+  // =========================================================================
+  // 7. RESPONSIVE CAMERA & CANVAS SIZING (Desktop, Portrait, Landscape)
   // =========================================================================
   function resizeCanvas() {
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
     const rect = canvas.getBoundingClientRect();
-    const targetW = Math.max(1, Math.round(rect.width * dpr));
-    const targetH = Math.max(1, Math.round(rect.height * dpr));
+    const cssW = Math.max(1, rect.width);
+    const cssH = Math.max(1, rect.height);
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+    const targetW = Math.round(cssW * dpr);
+    const targetH = Math.round(cssH * dpr);
     if (canvas.width !== targetW || canvas.height !== targetH) {
       canvas.width = targetW;
       canvas.height = targetH;
     }
+
+    camera.cssW = cssW;
+    camera.cssH = cssH;
+    camera.dpr = dpr;
+
+    const aspect = cssW / cssH;
+    camera.isPortrait = aspect < 1.15;
+
+    if (camera.isPortrait) {
+      // Portrait framing: keep core ensemble (Melchior -> Baltasar, Star -> Manger)
+      // centered and large (~920px logical width visible) with balanced starry sky above
+      // for "¡Feliz Navidad!" and warm ground below for touch controls.
+      const focusW = 920;
+      const scaleW = cssW / focusW;
+      const scaleH = (cssH * 0.62) / STAGE_H;
+      camera.scale = Math.min(scaleW, scaleH);
+      // Center horizontally on x = 800 (manger & star)
+      camera.offsetX = cssW / 2 - 800 * camera.scale;
+      // Place scene in lower-middle so top ~28-31% is open starry sky for title + replay button
+      const sceneH = STAGE_H * camera.scale;
+      camera.offsetY = Math.max(cssH * 0.24, (cssH - sceneH) * 0.56);
+    } else {
+      // Desktop & mobile landscape: show the full 16:9 composition centered cleanly
+      camera.scale = Math.min(cssW / STAGE_W, cssH / STAGE_H);
+      camera.offsetX = (cssW - STAGE_W * camera.scale) / 2;
+      camera.offsetY = (cssH - STAGE_H * camera.scale) / 2;
+    }
   }
 
   // =========================================================================
-  // 7. UPDATE LOOP
+  // 8. UPDATE LOOP
   // =========================================================================
   function update(dt) {
     const motionScale = reducedMotion ? 0.15 : 1.0;
     elapsed += dt * motionScale;
+    sequenceTime += dt;
 
-    // Update Bethlehem star reaction
+    // Trigger "¡Feliz Navidad!" finale after ~6.8 seconds
+    if (!finaleVisible && sequenceTime >= FINALE_DELAY_SEC) {
+      showFinale();
+    }
+
+    // Subtle periodic golden glints around the "¡Feliz Navidad!" banner
+    if (finaleVisible && !reducedMotion) {
+      finaleSparkleCooldown -= dt;
+      if (finaleSparkleCooldown <= 0 && sparkles.length < MAX_SPARKLES - 4) {
+        finaleSparkleCooldown = 0.42 + Math.random() * 0.35;
+        const glintX = 800 + (Math.random() - 0.5) * (camera.isPortrait ? 560 : 620);
+        const glintY = camera.isPortrait ? -110 + Math.random() * 90 : 28 + Math.random() * 78;
+        sparkles.push({
+          x: glintX,
+          y: glintY,
+          vx: (Math.random() - 0.5) * 16,
+          vy: -12 - Math.random() * 14,
+          size: 2.6 + Math.random() * 3.8,
+          life: 0,
+          maxLife: 0.75 + Math.random() * 0.45,
+          hue: Math.random() < 0.75 ? 46 : 36
+        });
+      }
+    }
+
     if (BETHLEHEM_STAR.reactTime > 0) {
       BETHLEHEM_STAR.reactTime = Math.max(0, BETHLEHEM_STAR.reactTime - dt);
     }
 
-    // Update actor reactions
     for (let i = 0; i < ACTORS.length; i++) {
       if (ACTORS[i].reactTime > 0) {
         ACTORS[i].reactTime = Math.max(0, ACTORS[i].reactTime - dt);
       }
     }
 
-    // Update shooting star timer & trail sparkles
+    // Periodic shooting star
     if (!reducedMotion) {
       if (shootingStar.active) {
         shootingStar.t += dt / shootingStar.duration;
         if (shootingStar.t >= 1) {
           shootingStar.active = false;
-          shootingStar.cooldown = 4.5 + Math.random() * 2.5;
-        } else if (Math.random() < 0.65) {
+          shootingStar.cooldown = 4.8 + Math.random() * 2.4;
+        } else if (Math.random() < 0.6) {
           const u = shootingStar.t;
           const inv = 1 - u;
           const sx = inv * inv * shootingStar.startX + 2 * inv * u * shootingStar.ctrlX + u * u * shootingStar.endX;
@@ -524,17 +608,17 @@
       }
     }
 
-    // Update ambient dust motes
+    // Floating dust motes
     for (let i = 0; i < DUST_MOTES.length; i++) {
       const m = DUST_MOTES[i];
       m.x += m.vx * dt * motionScale;
       m.y += m.vy * dt * motionScale;
-      if (m.y < 80) { m.y = 830; m.x = (m.x + 193) % STAGE_W; }
+      if (m.y < -60) { m.y = 840; m.x = (m.x + 193) % STAGE_W; }
       if (m.x < -10) m.x = STAGE_W + 10;
       if (m.x > STAGE_W + 10) m.x = -10;
     }
 
-    // Update interactive sparkles
+    // Interactive sparkles
     for (let i = sparkles.length - 1; i >= 0; i--) {
       const s = sparkles[i];
       s.life += dt;
@@ -545,10 +629,10 @@
       s.x += s.vx * dt;
       s.y += s.vy * dt;
       s.vx *= 0.96;
-      s.vy += 42 * dt; // soft gravity
+      s.vy += 42 * dt;
     }
 
-    // Update floating greeting labels
+    // Floating labels
     for (let i = floatingLabels.length - 1; i >= 0; i--) {
       const lbl = floatingLabels[i];
       lbl.life += dt;
@@ -559,7 +643,7 @@
   }
 
   // =========================================================================
-  // 8. RENDER HELPERS
+  // 9. RENDER HELPERS
   // =========================================================================
   function drawFourPointStar(x, y, radius, alpha, color = '#fff7d1') {
     ctx.save();
@@ -581,8 +665,48 @@
     ctx.restore();
   }
 
+  function drawExtendedBackdrop() {
+    // Seamless night-sky-to-straw vertical gradient filling any letterbox/portrait margins
+    const grad = ctx.createLinearGradient(0, 0, 0, canvas.height);
+    const horizonRatio = Math.max(0.25, Math.min(0.88, (camera.offsetY + STAGE_H * 0.82 * camera.scale) / camera.cssH));
+    grad.addColorStop(0, '#09152d');
+    grad.addColorStop(Math.max(0.05, horizonRatio - 0.15), '#13284f');
+    grad.addColorStop(horizonRatio, '#5e462b');
+    grad.addColorStop(1, '#3b2b1a');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    // Extra subtle twinkling stars in extended top sky (portrait) & side margins (ultrawide/landscape)
+    if (camera.offsetY > 24 || camera.offsetX > 24) {
+      ctx.save();
+      ctx.scale(camera.dpr, camera.dpr);
+      ctx.globalCompositeOperation = 'lighter';
+      if (camera.offsetY > 24) {
+        for (let i = 0; i < 24; i++) {
+          const sx = ((i * 151 + 29) % Math.max(100, Math.floor(camera.cssW - 20))) + 10;
+          const sy = ((i * 73 + 15) % Math.max(20, Math.floor(camera.offsetY + 20))) + 8;
+          const tw = 0.25 + 0.75 * (0.5 + 0.5 * Math.sin(elapsed * (1.3 + (i % 4) * 0.4) + i));
+          drawFourPointStar(sx, sy, 1.4 + (i % 3) * 0.9, tw * 0.8);
+        }
+      }
+      if (camera.offsetX > 24) {
+        const skyLimit = Math.max(40, Math.floor(camera.cssH * 0.58));
+        for (let i = 0; i < 14; i++) {
+          const onLeft = i % 2 === 0;
+          const marginW = Math.max(16, Math.floor(camera.offsetX - 8));
+          const sx = onLeft
+            ? 8 + ((i * 37) % marginW)
+            : camera.cssW - marginW + ((i * 43) % marginW);
+          const sy = 12 + ((i * 61) % skyLimit);
+          const tw = 0.25 + 0.75 * (0.5 + 0.5 * Math.sin(elapsed * (1.4 + (i % 3) * 0.5) + i * 1.3));
+          drawFourPointStar(sx, sy, 1.3 + (i % 3) * 0.8, tw * 0.75);
+        }
+      }
+      ctx.restore();
+    }
+  }
+
   function drawSkyAndStars() {
-    // 1. Drifting night clouds (very subtle across upper sky)
     const cloudsImg = images.clouds;
     if (cloudsImg) {
       ctx.save();
@@ -593,7 +717,6 @@
       ctx.restore();
     }
 
-    // 2. Twinkling star clusters
     const clusterImg = images.star_cluster;
     if (clusterImg) {
       ctx.save();
@@ -605,7 +728,6 @@
       ctx.restore();
     }
 
-    // 3. Procedural twinkling stars
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
     for (let i = 0; i < BG_STARS.length; i++) {
@@ -615,38 +737,32 @@
     }
     ctx.restore();
 
-    // 4. Shooting star gliding across sky
+    // Shooting star
     if (shootingStar.active && images.shooting_star) {
       const u = shootingStar.t;
       const inv = 1 - u;
       const sx = inv * inv * shootingStar.startX + 2 * inv * u * shootingStar.ctrlX + u * u * shootingStar.endX;
       const sy = inv * inv * shootingStar.startY + 2 * inv * u * shootingStar.ctrlY + u * u * shootingStar.endY;
-      // Tangent angle
       const dx = 2 * inv * (shootingStar.ctrlX - shootingStar.startX) + 2 * u * (shootingStar.endX - shootingStar.ctrlX);
       const dy = 2 * inv * (shootingStar.ctrlY - shootingStar.startY) + 2 * u * (shootingStar.endY - shootingStar.ctrlY);
       const angle = Math.atan2(dy, dx);
-      // Smooth fade-in and fade-out
       const alpha = Math.sin(u * Math.PI);
 
       ctx.save();
       ctx.globalCompositeOperation = 'lighter';
       ctx.globalAlpha = Math.min(1, alpha * 1.15);
       ctx.translate(sx, sy);
-      // Align sprite head (bottom-left of shooting_star.webp) along direction of travel
       ctx.rotate(angle - Math.PI + 0.34);
-      const sw = 320;
-      const sh = 115;
-      ctx.drawImage(images.shooting_star, -38, -sh + 24, sw, sh);
+      ctx.drawImage(images.shooting_star, -38, -91, 320, 115);
       ctx.restore();
     }
 
-    // 5. Star of Bethlehem (pulsing + divine soft beam toward stable)
+    // Bethlehem Star + warm beam toward stable
     const starPulse = 0.5 + 0.5 * Math.sin(elapsed * 2.4);
     const starBoost = BETHLEHEM_STAR.reactTime > 0
       ? Math.sin((BETHLEHEM_STAR.reactTime / BETHLEHEM_STAR.reactDuration) * Math.PI) * 0.45
       : 0;
 
-    // Soft beam cone down to stable
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
     const beamGrad = ctx.createRadialGradient(
@@ -666,7 +782,6 @@
     ctx.fill();
     ctx.restore();
 
-    // Star flare sprite
     if (images.star_bethlehem) {
       ctx.save();
       ctx.globalCompositeOperation = 'lighter';
@@ -685,7 +800,6 @@
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
 
-    // Distant Bethlehem windows warm shimmer
     for (let i = 0; i < TOWN_WINDOWS.length; i++) {
       const tw = TOWN_WINDOWS[i];
       const f = 0.22 + 0.18 * Math.sin(elapsed * 2.8 + tw.p);
@@ -698,7 +812,6 @@
       ctx.fill();
     }
 
-    // Three stable lanterns with organic candle flicker
     for (let i = 0; i < LANTERNS.length; i++) {
       const l = LANTERNS[i];
       const flicker =
@@ -708,7 +821,6 @@
       const intensity = 0.84 + flicker * 0.16;
       const rad = l.radius * (0.94 + flicker * 0.08);
 
-      // Wide warm amber light pool
       const grad = ctx.createRadialGradient(l.x, l.y, 6, l.x, l.y, rad);
       grad.addColorStop(0, `rgba(255, 224, 128, ${0.42 * intensity})`);
       grad.addColorStop(0.38, `rgba(255, 174, 62, ${0.22 * intensity})`);
@@ -718,7 +830,6 @@
       ctx.arc(l.x, l.y, rad, 0, Math.PI * 2);
       ctx.fill();
 
-      // Overlay lantern_glow.webp sprite right over the lantern
       if (images.lantern_glow) {
         const lw = images.lantern_glow.width * 0.56 * l.scale * (0.97 + flicker * 0.05);
         const lh = images.lantern_glow.height * 0.56 * l.scale * (0.97 + flicker * 0.05);
@@ -741,7 +852,6 @@
       const cellW = img.width / totalFrames;
       const cellH = img.height;
 
-      // Choose frame index (cycle gently in idle, or jump to expressive frame on click)
       let frameIdx = a.frames[0];
       if (a.frames.length > 1) {
         if (a.reactTime > 0) {
@@ -752,16 +862,14 @@
         }
       }
 
-      // Micro-animations: gentle breathing squash/stretch + slight sway
       const breath = Math.sin(elapsed * a.breathSpeed + a.phase);
       let sx = 1 - breath * a.breathAmp * 0.45;
       let sy = 1 + breath * a.breathAmp;
       let rot = Math.sin(elapsed * a.breathSpeed * 0.65 + a.phase) * a.swayAmp;
       let offsetY = 0;
 
-      // Click/Tap celebratory bounce & greeting wave
       if (a.reactTime > 0) {
-        const p = 1 - a.reactTime / a.reactDuration; // 0 -> 1
+        const p = 1 - a.reactTime / a.reactDuration;
         const bounce = Math.sin(p * Math.PI * 2.5) * Math.exp(-p * 3.0);
         const hop = Math.sin(Math.min(1, p * 2.2) * Math.PI);
         offsetY = -hop * 18;
@@ -773,13 +881,12 @@
       const drawW = cellW * a.scale;
       const drawH = cellH * a.scale;
 
-      // Store hit-test bounding box in logical 1600x900 coordinates
       a.bounds.x = a.x - drawW * 0.46;
       a.bounds.y = a.y - drawH * 0.96;
       a.bounds.w = drawW * 0.92;
       a.bounds.h = drawH * 0.98;
 
-      // 1. Soft grounded contact shadow on straw
+      // Grounded shadow
       ctx.save();
       ctx.fillStyle = 'rgba(28, 17, 7, 0.34)';
       ctx.beginPath();
@@ -787,11 +894,11 @@
       ctx.fill();
       ctx.restore();
 
-      // 2. Baby Jesus pulsing golden halo BEHIND manger
+      // Baby Jesus pulsing golden halo
       if (a.isJesus) {
         const pulse = 0.5 + 0.5 * Math.sin(elapsed * 2.1);
         const boost = a.reactTime > 0 ? 0.35 : 0;
-        const haloR = (132 + pulse * 26 + boost * 40);
+        const haloR = 132 + pulse * 26 + boost * 40;
         const hx = a.x;
         const hy = a.y - drawH * 0.58;
 
@@ -808,7 +915,7 @@
         ctx.restore();
       }
 
-      // 3. Subtle warm hover halo
+      // Hover glow
       if (hoveredActor === a) {
         ctx.save();
         ctx.globalCompositeOperation = 'lighter';
@@ -822,7 +929,6 @@
         ctx.restore();
       }
 
-      // 4. Draw sprite anchored at bottom-center (feet / manger base stay grounded!)
       ctx.save();
       ctx.translate(a.x, a.y + offsetY);
       ctx.rotate(rot);
@@ -840,7 +946,6 @@
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
 
-    // Gentle floating golden stardust
     for (let i = 0; i < DUST_MOTES.length; i++) {
       const m = DUST_MOTES[i];
       const alpha = 0.18 + 0.42 * (0.5 + 0.5 * Math.sin(elapsed * 2.2 + m.phase));
@@ -850,7 +955,6 @@
       ctx.fill();
     }
 
-    // Interactive burst sparkles
     for (let i = 0; i < sparkles.length; i++) {
       const s = sparkles[i];
       const progress = s.life / s.maxLife;
@@ -861,7 +965,6 @@
 
     ctx.restore();
 
-    // Floating celebratory greeting pills
     for (let i = 0; i < floatingLabels.length; i++) {
       const lbl = floatingLabels[i];
       const p = lbl.life / lbl.maxLife;
@@ -877,7 +980,6 @@
       const pw = tw + 26;
       const ph = 34;
 
-      // Pill background
       ctx.fillStyle = 'rgba(13, 24, 48, 0.82)';
       ctx.strokeStyle = 'rgba(248, 212, 119, 0.72)';
       ctx.lineWidth = 1.6;
@@ -893,18 +995,48 @@
   }
 
   function render() {
-    const scaleX = canvas.width / STAGE_W;
-    const scaleY = canvas.height / STAGE_H;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    drawExtendedBackdrop();
+
+    // Transform into logical 1600x900 stage space using responsive camera
+    const s = camera.scale * camera.dpr;
+    const ox = camera.offsetX * camera.dpr;
+    const oy = camera.offsetY * camera.dpr;
 
     ctx.save();
-    ctx.setTransform(scaleX, 0, 0, scaleY, 0, 0);
+    ctx.setTransform(s, 0, 0, s, ox, oy);
 
     // 1. Clean 16:9 background
     if (images.bg_clean) {
       ctx.drawImage(images.bg_clean, 0, 0, STAGE_W, STAGE_H);
-    } else {
-      ctx.fillStyle = '#0b1833';
-      ctx.fillRect(0, 0, STAGE_W, STAGE_H);
+      // Soft edge fade at top & bottom of bg_clean when extended sky/ground is visible
+      if (camera.offsetY > 2) {
+        const topFade = ctx.createLinearGradient(0, -10, 0, 68);
+        topFade.addColorStop(0, 'rgba(13, 28, 60, 1)');
+        topFade.addColorStop(1, 'rgba(13, 28, 60, 0)');
+        ctx.fillStyle = topFade;
+        ctx.fillRect(0, -10, STAGE_W, 78);
+
+        const botFade = ctx.createLinearGradient(0, STAGE_H - 55, 0, STAGE_H + 10);
+        botFade.addColorStop(0, 'rgba(65, 47, 28, 0)');
+        botFade.addColorStop(1, 'rgba(65, 47, 28, 0.95)');
+        ctx.fillStyle = botFade;
+        ctx.fillRect(0, STAGE_H - 55, STAGE_W, 65);
+      }
+      // Soft side blend when lateral night-sky margins are visible (ultrawide / mobile landscape)
+      if (camera.offsetX > 2) {
+        const leftFade = ctx.createLinearGradient(-4, 0, 64, 0);
+        leftFade.addColorStop(0, 'rgba(13, 28, 60, 0.88)');
+        leftFade.addColorStop(1, 'rgba(13, 28, 60, 0)');
+        ctx.fillStyle = leftFade;
+        ctx.fillRect(-4, 0, 68, STAGE_H);
+
+        const rightFade = ctx.createLinearGradient(STAGE_W - 64, 0, STAGE_W + 4, 0);
+        rightFade.addColorStop(0, 'rgba(13, 28, 60, 0)');
+        rightFade.addColorStop(1, 'rgba(13, 28, 60, 0.88)');
+        ctx.fillStyle = rightFade;
+        ctx.fillRect(STAGE_W - 64, 0, 68, STAGE_H);
+      }
     }
 
     // 2. Sky, clouds, twinkling stars, shooting star & Bethlehem star
@@ -923,7 +1055,7 @@
   }
 
   // =========================================================================
-  // 9. ANIMATION LOOP (Clean start/stop, zero leaks)
+  // 10. ANIMATION LOOP (Clean start/stop, zero leaks)
   // =========================================================================
   function loop(timestamp) {
     if (isPaused) {
@@ -953,33 +1085,41 @@
   }
 
   // =========================================================================
-  // 10. POINTER INTERACTION (Click / Tap / Hover)
+  // 11. POINTER & TOUCH INTERACTION (Consistent across desktop & mobile)
   // =========================================================================
   function getStageCoords(clientX, clientY) {
     const rect = canvas.getBoundingClientRect();
+    const cssX = clientX - rect.left;
+    const cssY = clientY - rect.top;
     return {
-      x: ((clientX - rect.left) / rect.width) * STAGE_W,
-      y: ((clientY - rect.top) / rect.height) * STAGE_H,
-      rect
+      x: (cssX - camera.offsetX) / camera.scale,
+      y: (cssY - camera.offsetY) / camera.scale
     };
   }
 
-  function hitTestActor(sx, sy) {
-    // Check front-to-back (reverse painter order)
+  function stageToCss(sx, sy) {
+    return {
+      x: sx * camera.scale + camera.offsetX,
+      y: sy * camera.scale + camera.offsetY
+    };
+  }
+
+  function hitTestActor(sx, sy, pad = 0) {
     for (let i = ACTORS.length - 1; i >= 0; i--) {
       const a = ACTORS[i];
       const b = a.bounds;
-      if (sx >= b.x && sx <= b.x + b.w && sy >= b.y && sy <= b.y + b.h) {
+      if (sx >= b.x - pad && sx <= b.x + b.w + pad && sy >= b.y - pad && sy <= b.y + b.h + pad) {
         return a;
       }
     }
     return null;
   }
 
-  function hitTestStar(sx, sy) {
+  function hitTestStar(sx, sy, pad = 0) {
     const dx = sx - BETHLEHEM_STAR.x;
     const dy = sy - BETHLEHEM_STAR.y;
-    return dx * dx + dy * dy <= BETHLEHEM_STAR.radius * BETHLEHEM_STAR.radius;
+    const r = BETHLEHEM_STAR.radius + pad;
+    return dx * dx + dy * dy <= r * r;
   }
 
   function hideHint() {
@@ -990,7 +1130,8 @@
   }
 
   function handlePointerMove(e) {
-    const { x, y, rect } = getStageCoords(e.clientX, e.clientY);
+    if (e.pointerType === 'touch') return;
+    const { x, y } = getStageCoords(e.clientX, e.clientY);
     const actor = hitTestActor(x, y);
     const onStar = !actor && hitTestStar(x, y);
     hoveredActor = actor;
@@ -998,11 +1139,13 @@
     if (actor || onStar) {
       canvas.classList.add('is-hovering');
       const label = actor ? actor.name : 'Estrella de Belén';
-      const anchorX = actor ? actor.x : BETHLEHEM_STAR.x;
-      const anchorY = actor ? actor.bounds.y - 6 : BETHLEHEM_STAR.y - 54;
+      const anchor = stageToCss(
+        actor ? actor.x : BETHLEHEM_STAR.x,
+        actor ? actor.bounds.y - 6 : BETHLEHEM_STAR.y - 54
+      );
       tooltipEl.textContent = label;
-      tooltipEl.style.left = `${(anchorX / STAGE_W) * rect.width}px`;
-      tooltipEl.style.top = `${Math.max(36, (anchorY / STAGE_H) * rect.height)}px`;
+      tooltipEl.style.left = `${anchor.x}px`;
+      tooltipEl.style.top = `${Math.max(36, anchor.y)}px`;
       tooltipEl.classList.add('is-visible');
     } else {
       canvas.classList.remove('is-hovering');
@@ -1016,9 +1159,10 @@
     tooltipEl.classList.remove('is-visible');
   }
 
-  function handlePointerDown(e) {
-    const { x, y } = getStageCoords(e.clientX, e.clientY);
-    const actor = hitTestActor(x, y);
+  function triggerInteractionAt(clientX, clientY, isTouch = false) {
+    const { x, y } = getStageCoords(clientX, clientY);
+    const touchPad = isTouch ? 18 : 0;
+    const actor = hitTestActor(x, y, touchPad);
 
     if (actor) {
       hideHint();
@@ -1031,7 +1175,7 @@
       return;
     }
 
-    if (hitTestStar(x, y)) {
+    if (hitTestStar(x, y, touchPad)) {
       hideHint();
       BETHLEHEM_STAR.reactTime = BETHLEHEM_STAR.reactDuration;
       spawnSparkles(BETHLEHEM_STAR.x, BETHLEHEM_STAR.y, 28, 1.45);
@@ -1042,8 +1186,7 @@
       return;
     }
 
-    // Subtle sky sparkle anywhere clicked in the upper sky
-    if (y < 420) {
+    if (y < 440) {
       hideHint();
       spawnSparkles(x, y, 10, 0.7);
       playChime(880.0);
@@ -1051,8 +1194,18 @@
     }
   }
 
+  function handlePointerDown(e) {
+    triggerInteractionAt(e.clientX, e.clientY, e.pointerType === 'touch');
+  }
+
+  function handleTouchStartFallback(e) {
+    if (!e.touches || !e.touches.length) return;
+    const t = e.touches[0];
+    triggerInteractionAt(t.clientX, t.clientY, true);
+  }
+
   // =========================================================================
-  // 11. CONTROLS (Pause/Play, Sound, Fullscreen, Accessibility)
+  // 12. CONTROLS (Pause/Play, Sound, Fullscreen, Replay, Accessibility)
   // =========================================================================
   function togglePlayPause() {
     isPaused = !isPaused;
@@ -1094,11 +1247,14 @@
     btnFullscreen.setAttribute('aria-label', isFs ? 'Salir de pantalla completa' : 'Pantalla completa');
     const lbl = btnFullscreen.querySelector('.ctrl-label');
     if (lbl) lbl.textContent = isFs ? 'Salir' : 'Pantalla Completa';
-    requestAnimationFrame(resizeCanvas);
+    requestAnimationFrame(() => {
+      resizeCanvas();
+      if (isPaused) render();
+    });
   }
 
   // =========================================================================
-  // 12. PRELOADER & INITIALIZATION
+  // 13. PRELOADER & INITIALIZATION
   // =========================================================================
   async function preloadAssets() {
     const entries = Object.entries(ASSET_PATHS);
@@ -1138,11 +1294,15 @@
 
   async function init() {
     resizeCanvas();
-    window.addEventListener('resize', resizeCanvas);
+    const handleResize = () => {
+      resizeCanvas();
+      if (isPaused) render();
+    };
+    window.addEventListener('resize', handleResize);
+    window.addEventListener('orientationchange', () => setTimeout(handleResize, 120));
     document.addEventListener('fullscreenchange', syncFullscreenBtn);
     document.addEventListener('webkitfullscreenchange', syncFullscreenBtn);
 
-    // Pause automatically when tab is hidden to save CPU/battery
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) {
         stopLoop();
@@ -1151,20 +1311,25 @@
       }
     });
 
-    // Respect prefers-reduced-motion dynamically
     if (reducedMotionQuery.addEventListener) {
       reducedMotionQuery.addEventListener('change', (e) => {
         reducedMotion = e.matches;
       });
     }
 
-    canvas.addEventListener('pointermove', handlePointerMove);
-    canvas.addEventListener('pointerleave', handlePointerLeave);
-    canvas.addEventListener('pointerdown', handlePointerDown);
+    if (window.PointerEvent) {
+      canvas.addEventListener('pointermove', handlePointerMove);
+      canvas.addEventListener('pointerleave', handlePointerLeave);
+      canvas.addEventListener('pointerdown', handlePointerDown);
+    } else {
+      canvas.addEventListener('touchstart', handleTouchStartFallback, { passive: true });
+      canvas.addEventListener('mousedown', handlePointerDown);
+    }
 
     btnPlayPause.addEventListener('click', togglePlayPause);
     btnSound.addEventListener('click', toggleSound);
     btnFullscreen.addEventListener('click', toggleFullscreen);
+    btnReplay.addEventListener('click', replaySequence);
 
     window.addEventListener('keydown', (e) => {
       if (e.code === 'Space' && e.target === document.body) {
@@ -1175,9 +1340,11 @@
 
     await preloadAssets();
 
-    // Render first frame immediately before fading preloader
     render();
     preloaderEl.classList.add('is-done');
+    if (new URLSearchParams(window.location.search).get('finale') === '1') {
+      showFinale();
+    }
     startLoop();
   }
 

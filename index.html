@@ -3,14 +3,60 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <meta name="description" content="Nacimiento de Belén — Animación web interactiva 16:9 en HTML5 Canvas con estilo cartoon." />
-  <title>Nacimiento de Belén — Animación Interactiva</title>
+  <meta name="description" content="Nacimiento de Belén — Animación web interactiva responsive con cierre festivo ¡Feliz Navidad! en HTML5 Canvas." />
+  <title>Nacimiento de Belén — ¡Feliz Navidad!</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="./css/styles.css" />
 </head>
 <body>
   <main class="viewport" id="viewport">
     <div class="stage" id="stage" role="application" aria-label="Escena animada interactiva del Nacimiento de Belén. Haz clic o toca sobre los personajes y animales para saludarlos.">
       <canvas id="animationCanvas" width="1600" height="900"></canvas>
+
+      <!-- Festive Finale Banner: ¡Feliz Navidad! -->
+      <div class="finale-overlay" id="finaleOverlay" aria-live="polite" aria-hidden="true">
+        <div class="finale-banner">
+          <span class="finale-sparkle finale-sparkle--tl" aria-hidden="true">✦</span>
+          <span class="finale-sparkle finale-sparkle--tc" aria-hidden="true">✧</span>
+          <span class="finale-sparkle finale-sparkle--tr" aria-hidden="true">✦</span>
+          <span class="finale-sparkle finale-sparkle--bl" aria-hidden="true">✧</span>
+          <span class="finale-sparkle finale-sparkle--bc" aria-hidden="true">✦</span>
+          <span class="finale-sparkle finale-sparkle--br" aria-hidden="true">✧</span>
+
+          <svg class="finale-svg" viewBox="0 0 760 128" role="img" aria-label="¡Feliz Navidad!">
+            <defs>
+              <linearGradient id="goldFill" x1="0%" y1="0%" x2="0%" y2="100%">
+                <stop offset="0%" stop-color="#fffbe0" />
+                <stop offset="32%" stop-color="#ffe27a" />
+                <stop offset="68%" stop-color="#f2a92c" />
+                <stop offset="100%" stop-color="#ffd966" />
+              </linearGradient>
+              <filter id="goldGlow" x="-15%" y="-30%" width="130%" height="160%">
+                <feDropShadow dx="0" dy="5" stdDeviation="4" flood-color="#120904" flood-opacity="0.72" />
+                <feDropShadow dx="0" dy="0" stdDeviation="9" flood-color="#ffcf54" flood-opacity="0.55" />
+              </filter>
+            </defs>
+            <text
+              x="50%"
+              y="56%"
+              text-anchor="middle"
+              dominant-baseline="middle"
+              class="finale-text"
+              fill="url(#goldFill)"
+              filter="url(#goldGlow)"
+            >¡Feliz Navidad!</text>
+          </svg>
+        </div>
+
+        <button type="button" class="replay-btn" id="btnReplay" aria-label="Volver a ver la animación">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M12 5V2L7 6.5 12 11V8a5 5 0 1 1-4.74 6.58 1 1 0 1 0-1.9.64A7 7 0 1 0 12 5z" />
+          </svg>
+          <span>Volver a ver</span>
+        </button>
+      </div>
 
       <!-- Subtle interactive hint (fades out after first interaction) -->
       <div class="hint-pill" id="hintPill" aria-hidden="true">
@@ -20,7 +66,7 @@
       <!-- Character tooltip on hover -->
       <div class="character-tooltip" id="characterTooltip" aria-live="polite"></div>
 
-      <!-- Discreet corner controls -->
+      <!-- Discreet touch-friendly corner controls (>= 44x44px) -->
       <div class="controls" role="toolbar" aria-label="Controles de la animación">
         <button type="button" class="ctrl-btn" id="btnPlayPause" aria-label="Pausar animación" aria-pressed="false" title="Pausar / Reproducir (Espacio)">
           <svg class="icon-pause" viewBox="0 0 24 24" aria-hidden="true">

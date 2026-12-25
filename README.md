@@ -8,12 +8,13 @@ Experiencia animada interactiva en formato **16:9** construida con **HTML5 Canva
 
 ## 🌟 Características
 
+- **Cierre festivo "¡Feliz Navidad!":** Aparece suavemente al finalizar la secuencia principal (~6.8 s) con tipografía decorativa (`Fredoka` + SVG dorado degradado con contorno oscuro, sombra y resplandor cálido), partículas destellantes y un botón discreto de **"Volver a ver"** que reinicia el recorrido.
 - **Cielo nocturno vivo:** Estrella de Belén con pulso luminoso y haz cálido hacia el establo, nubes nocturnas a la deriva, cúmulos estelares centelleantes, polvo estelar flotante y estrellas fugaces periódicas cada 4.5–7 segundos.
 - **Iluminación cálida:** Los tres faroles del establo y las ventanas lejanas de Belén emiten un parpadeo ámbar orgánico.
 - **Aura del Niño Jesús:** Resplandor dorado pulsante alrededor del pesebre.
 - **Micro-animaciones a 60 FPS:** Todos los personajes (María, José, Melchor, Gaspar, Baltasar, pastores) y animales (burrito, vacas, ternero, ovejas) cuentan con respiración suave, balanceo y ciclos de sprites en bucle mediante `requestAnimationFrame`.
-- **Interactividad táctil y con ratón:** Haz clic o toca sobre cualquier personaje, animal o sobre la Estrella de Belén para activar su saludo animado, destellos festivos y un suave sonido de caja musical sintetizado vía **Web Audio API** (con botón de silencio).
-- **Responsive 16:9 y accesible:** Se adapta a móviles y escritorio manteniendo la relación 16:9 con letterbox elegante, controles discretos de *Pausar/Reproducir*, *Sonido* y *Pantalla Completa*, precarga estilizada y soporte para `prefers-reduced-motion`.
+- **Interactividad táctil y con ratón:** Haz clic o toca sobre cualquier personaje, animal o sobre la Estrella de Belén (`pointerdown` + respaldo `touchstart` con área táctil ampliada) para activar su saludo animado, destellos festivos y un suave sonido de caja musical sintetizado vía **Web Audio API** (con botón de silencio).
+- **Diseño 100% Responsive y accesible:** Viewport limpio (`100dvh` × `100vw`, `overflow: hidden`), encuadre inteligente para escritorio, móvil vertical y móvil horizontal (con cielo nocturno extendido sin costuras), tipografía fluida con `clamp()`, botones táctiles de al menos `44×44px` con `env(safe-area-inset-*)`, precarga estilizada y soporte para `prefers-reduced-motion`.
 - **Assets ultraligeros:** 14 capas y sprite sheets optimizados en formato `.webp` con transparencia limpia (peso total de producción **< 500 KB**).
 
 ---
